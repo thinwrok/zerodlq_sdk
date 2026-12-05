@@ -1,0 +1,301 @@
+# Testes sem rede externa de cada SDK. Sem segredos; só leitura do repositório.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  typescript:
+    name: TypeScript e JavaScript (Node ${{ matrix.node }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ["22.18.0", "24", "26"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ matrix.node }}
+      - run: npm ci && npm run build && npm test && npm run check
+        working-directory: back/typescript
+      - run: npm ci && npm run build && npm test && npm run check
+        working-directory: front/javascript
+
+  angular:
+    name: Angular (Node ${{ matrix.node }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ["22.22.3", "24.15.0", "26"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ matrix.node }}
+      # O pacote Angular usa o cliente de navegador compilado (`file:../javascript`).
+      - run: npm ci && npm run build
+        working-directory: front/javascript
+      - run: npm ci && npm run build && npm test && npm run check
+        working-directory: front/angular
+
+  supabase:
+    name: Relay em Edge Function (Deno)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
+        with:
+          deno-version: v2.x
+      # Monta a pasta como o README manda copiar para o projeto, fora do alcance do package.json.
+      - name: Montar a função
+        run: |
+          cp -r front/javascript/exemplos/supabase/functions/zerodlq-falhas "$RUNNER_TEMP/zerodlq-falhas"
+          cp back/typescript/src/index.ts "$RUNNER_TEMP/zerodlq-falhas/zerodlq.ts"
+          cp front/javascript/exemplos/supabase/entrada_teste.ts "$RUNNER_TEMP/zerodlq-falhas/"
+      - name: deno check e execução com ambiente simulado
+        run: |
+          cd "$RUNNER_TEMP/zerodlq-falhas"
+          deno --version
+          deno check index.ts entrada_teste.ts
+          deno test --allow-env --allow-net --allow-read entrada_teste.ts
+
+  python:
+    name: Python ${{ matrix.python }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.12", "3.13", "3.14"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+      - run: pip install -e ".[django]" && pip list && python -m unittest discover -s tests -v
+        working-directory: back/python
+
+  go:
+    name: Go ${{ matrix.go }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        go: ["1.24.0", "stable"]
+    env:
+      # Sem isto, o Go baixaria outra versão em vez de falhar.
+      GOTOOLCHAIN: local
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: ${{ matrix.go }}
+          cache: false
+      - run: go version && go vet ./... && go test -race -count=1 ./...
+        working-directory: back/go
+
+  java:
+    name: Java ${{ matrix.java }} (Maven)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        java: ["11", "21"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+          cache: maven
+      - name: Testes, pacote e exemplos como no README
+        working-directory: back/java
+        run: |
+          mvn -v
+          mvn -B -ntp verify dependency:copy-dependencies
+          CP="target/zerodlq-0.1.0.jar:$(echo target/dependency/gson-*.jar)"
+          javac -encoding UTF-8 -cp "$CP" -d target/exemplos exemplos/*.java
+
+  dotnet:
+    name: .NET 8 e 10
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+      - run: dotnet build ZeroDLQ.slnx
+        working-directory: back/csharp
+      - run: dotnet test ZeroDLQ.slnx --no-build
+        working-directory: back/csharp
+
+  php:
+    name: PHP ${{ matrix.php }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ["8.2", "8.3", "8.4", "8.5"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: curl, json
+          tools: composer
+          coverage: none
+      - run: composer validate --strict && php test/client_test.php
+        working-directory: back/php
+      - name: Instalar por repositório path, como no README
+        run: |
+          origem="$PWD/back/php"
+          mkdir "$RUNNER_TEMP/consumidor" && cd "$RUNNER_TEMP/consumidor"
+          printf '{"repositories":[{"type":"path","url":"%s"}],"require":{"zerodlq/zerodlq":"*@dev"}}' "$origem" > composer.json
+          composer install --no-interaction
+          php -r 'require "vendor/autoload.php"; new ZeroDLQ\ZeroDLQ("https://zerodlq.exemplo.invalid", "zdlq_xxxxxxxx"); echo "autoload ok", PHP_EOL;'
+
+  rust-linux:
+    name: Rust (Linux x86_64)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: back/rust
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.100.1 --profile minimal --component clippy && rustup override set 1.100.1
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - run: cargo test --workspace --locked
+      - run: cargo build --release --workspace --locked
+      - name: libzerodlq.so chamada por ctypes
+        run: python3 ffi/testes/testar_dll.py
+      - name: libzerodlq.so chamada pelo exemplo em C
+        run: |
+          gcc -Wall -Wextra -I include ffi/exemplos/exemplo.c -L target/release -lzerodlq -o target/release/exemplo
+          LD_LIBRARY_PATH=target/release python3 ffi/testes/testar_exemplo_c.py target/release/exemplo
+
+  rust-windows:
+    name: Rust (x86_64-pc-windows-msvc) e zerodlq.dll
+    runs-on: windows-2025
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: back/rust
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.100.1-x86_64-pc-windows-msvc --profile minimal --component clippy
+      - run: rustup override set 1.100.1-x86_64-pc-windows-msvc
+      - run: rustc -vV
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - run: cargo test --workspace --locked
+      - run: cargo build --release --workspace --locked
+      - name: zerodlq.dll chamada por ctypes
+        run: python ffi/testes/testar_dll.py
+      - name: Compilar o exemplo em C com cl
+        shell: cmd
+        run: |
+          for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do set "VS=%%i"
+          call "%VS%\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
+          cl /nologo /utf-8 /W4 /I include ffi\exemplos\exemplo.c target\release\zerodlq.dll.lib /Fo:target\release\ /Fe:target\release\exemplo.exe
+      - name: zerodlq.dll chamada pelo exemplo em C
+        run: python ffi/testes/testar_exemplo_c.py target/release/exemplo.exe
+
+  free-pascal:
+    name: Free Pascal 3.2.2 e Lazarus (Windows x64)
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # O instalador do Lazarus traz o FPC 3.2.2 de 64 bits; o pacote `freepascal`, só o de 32.
+      - run: choco install lazarus --version=4.0.0 --yes --no-progress
+      # O Delphi não é compilado aqui: este job cobre só o caminho do Free Pascal.
+      - name: Testes (fpc e lazbuild) e exemplos
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $ErrorActionPreference = "Stop"
+          $fpc = "C:/lazarus/fpc/3.2.2/bin/x86_64-win64/fpc.exe"
+          & $fpc -iV -iTO -iTP
+          Set-Location back/delphi/test
+          & $fpc -B ZeroDLQTestsFPC.lpr
+          ./ZeroDLQTestsFPC.exe
+          & C:\lazarus\lazbuild.exe -B ZeroDLQTestsFPC.lpi
+          ./lib/ZeroDLQTestsLaz.exe
+          Set-Location ../exemplos
+          & $fpc -B ExemplosFPC.lpr
+
+  empacotamento:
+    name: Ensaio de empacotamento (nada é publicado)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+      - name: npm
+        run: |
+          for pasta in back/typescript front/javascript front/angular; do
+            (cd "$pasta" && npm ci && npm run build && npm publish --dry-run)
+          done
+      - name: PyPI
+        working-directory: back/python
+        run: |
+          pip install build twine
+          python -m build
+          twine check --strict dist/*
+      - name: NuGet
+        working-directory: back/csharp
+        run: dotnet pack src/ZeroDLQ -c Release -o artefatos
+      - name: crates.io
+        working-directory: back/rust
+        run: cargo publish --dry-run --locked -p zerodlq

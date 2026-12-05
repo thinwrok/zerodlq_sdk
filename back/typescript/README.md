@@ -1,6 +1,6 @@
 # ZeroDLQ para TypeScript e Node.js
 
-SDK de **servidor** da API v1 do ZeroDLQ. Sem dependências de produção; Node.js 18 ou superior.
+SDK de **servidor** da API v1 do ZeroDLQ. Sem dependências de produção; Node.js 22.18 ou superior.
 
 > Não use no navegador: a chave dá acesso aos dados do sistema e qualquer pessoa conseguiria copiá-la.
 

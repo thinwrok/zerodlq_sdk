@@ -1,0 +1,41 @@
+{
+    "name": "zerodlq/laravel",
+    "description": "Integração do ZeroDLQ (registro de falhas de integração) com Laravel.",
+    "type": "library",
+    "license": "Apache-2.0",
+    "require": {
+        "php": ">=8.2",
+        "ext-mbstring": "*",
+        "illuminate/contracts": "^12.0|^13.0",
+        "illuminate/queue": "^12.0|^13.0",
+        "illuminate/support": "^12.0|^13.0",
+        "zerodlq/zerodlq": "*@dev"
+    },
+    "require-dev": {
+        "orchestra/testbench": "^10.0|^11.0",
+        "phpunit/phpunit": "^11.5|^12.0"
+    },
+    "repositories": [
+        { "type": "path", "url": "../php" }
+    ],
+    "autoload": {
+        "psr-4": {
+            "ZeroDLQ\\Laravel\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "ZeroDLQ\\Laravel\\Tests\\": "test/"
+        }
+    },
+    "extra": {
+        "laravel": {
+            "providers": [
+                "ZeroDLQ\\Laravel\\ZeroDLQServiceProvider"
+            ]
+        }
+    },
+    "scripts": {
+        "test": "phpunit"
+    }
+}

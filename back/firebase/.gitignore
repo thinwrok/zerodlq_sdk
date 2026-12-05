@@ -1,0 +1,10 @@
+node_modules/
+lib/
+*.tgz
+# Gravaria o hash do SDK empacotado na sua máquina; crie e guarde o seu no seu projeto.
+package-lock.json
+.env
+.env.*
+.secret.local
+*.log
+.firebaserc

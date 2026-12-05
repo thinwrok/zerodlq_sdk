@@ -1,0 +1,13 @@
+{
+  "functions": {
+    "source": "functions",
+    "codebase": "zerodlq",
+    "runtime": "nodejs22",
+    "predeploy": ["npm --prefix \"$RESOURCE_DIR\" run build"],
+    "ignore": ["node_modules", "test", "*.log", ".env.local", ".secret.local"]
+  },
+  "emulators": {
+    "auth": { "port": 9099 },
+    "functions": { "port": 5001 }
+  }
+}

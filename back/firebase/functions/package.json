@@ -1,0 +1,27 @@
+{
+  "name": "zerodlq-relay-firebase",
+  "version": "0.1.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "description": "Relay do ZeroDLQ em Cloud Functions for Firebase",
+  "type": "module",
+  "main": "lib/index.js",
+  "engines": {
+    "node": "22"
+  },
+  "scripts": {
+    "sdk": "npm pack ../../typescript --pack-destination .",
+    "build": "tsc",
+    "check": "tsc -p tsconfig.check.json",
+    "test": "node --test test/*.test.ts"
+  },
+  "dependencies": {
+    "firebase-admin": "^14.5.0",
+    "firebase-functions": "^7.4.0",
+    "zerodlq": "file:zerodlq-0.1.0.tgz"
+  },
+  "devDependencies": {
+    "@types/node": "^22",
+    "typescript": "^5.9"
+  }
+}
